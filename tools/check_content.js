@@ -55,6 +55,13 @@ for (const [id, lab] of Object.entries(GNN.labs)) {
     if (lab.python && !fs.existsSync(path.join(WEB, '..', lab.python))) problems.push(`${id}: python companion ${lab.python} does not exist`);
 }
 
+// "Go deeper" links must name a real module and a registered app with a web URL.
+if (!GNN.apps?.simple_pomo?.web) problems.push('apps.js: simple_pomo needs a web URL for the hand-off');
+for (const [id, links] of Object.entries(GNN.deeper || {})) {
+    if (!GNN.findModule(id)) problems.push(`apps.js: deeper links for unknown module "${id}"`);
+    for (const l of links) if (!GNN.apps[l.app]?.web || !l.title) problems.push(`apps.js: ${id} links to unknown app "${l.app}" or has no title`);
+}
+
 // Every CSS custom property referenced from JS must be defined in app.css (undefined vars fail silently).
 const css = fs.readFileSync(path.join(WEB, 'app.css'), 'utf8');
 const definedVars = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));

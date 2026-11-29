@@ -1,6 +1,6 @@
 // Single source of truth for the app's files: index.html loads these scripts in order and
 // sw.js caches them for offline use. Bump COURSE_VERSION whenever content or code changes.
-self.COURSE_VERSION = '2026-11-23.1';
+self.COURSE_VERSION = '2026-11-29.1';
 self.COURSE_SCRIPTS = [
     'js/core/gnn.js',
     'js/core/retail.js',
@@ -9,6 +9,7 @@ self.COURSE_SCRIPTS = [
     'js/core/viz.js',
     'js/course.js',
     'js/content/refs.js',
+    'js/content/apps.js',
     'js/content/m00-orientation.js',
     'js/content/m01-graphs.js',
     'js/content/m02-message-passing.js',

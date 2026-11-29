@@ -7,6 +7,9 @@
     const drawer = document.getElementById('drawer');
     const scrim = document.getElementById('scrim');
     const TABS = [['learn', 'Learn'], ['test', 'Test'], ['lab', 'Lab'], ['refs', 'Sources']];
+    const NATIVE = location.protocol === 'gnnlab:';   // inside the Mac app's WKWebView
+    const PROGRESS_FILE = 'gnnlab-course';
+    const POMO_MIN = 25;
     let cleanup = null;       // teardown for the current view (key handlers, lab timers)
     const quizRuns = {};      // in-memory quiz sessions per module
 
@@ -84,6 +87,8 @@
             h('div', { class: 'kicker' }, `Module ${m.num} · ${m.minutes || 30} min`),
             h('h1', {}, m.title),
             h('p', { class: 'muted' }, m.summary),
+            h('div', { class: 'module-tools' }, pomoLink(m),
+                GNN.deeper[m.id] ? h('a', { href: link(m, 'refs') }, `Go deeper in ${[...new Set(GNN.deeper[m.id].map((l) => GNN.apps[l.app].name))].join(' and ')}`) : null),
             m.objectives ? h('details', { class: 'card' }, h('summary', {}, h('strong', {}, 'You will be able to...')),
                 h('ul', {}, m.objectives.map((o) => h('li', {}, o)))) : null,
             h('nav', { class: 'segmented', 'aria-label': 'Module sections' }, TABS
@@ -93,6 +98,18 @@
         main.append(view, pager(m));
         ({ learn: renderLearn, test: renderTest, lab: renderLab, refs: renderRefs })[tab](m, view);
     }
+    /** Hands the module to Simple Pomo as its active task and starts a focus session sized to the module. */
+    function pomoLink(m) {
+        const pomo = GNN.apps.simple_pomo;
+        const q = new URLSearchParams({
+            task: `GNN Lab ${m.num}: ${m.title}`, ref: `gnns:${m.id}`, category: 'GNN Lab', area: 'personal',
+            est: String(Math.max(1, Math.ceil((m.minutes || 30) / POMO_MIN))), start: '1',
+        });
+        // Simple Pomo's Mac app reads the query with URLComponents, which keeps '+' literal.
+        const query = q.toString().replace(/\+/g, '%20');
+        return h('a', { class: 'btn pomo', href: `${NATIVE ? pomo.mac : pomo.web}?${query}`, target: 'simplepomo', rel: 'noopener' }, '🍅 Focus in Simple Pomo');
+    }
+
     function pager(m) {
         const i = GNN.modules.indexOf(m);
         const prev = GNN.modules[i - 1], next = GNN.modules[i + 1];
@@ -240,6 +257,13 @@
                 h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.title),
                 h('span', { class: 'muted' }, ` · ${r.authors} (${r.year})`),
                 h('div', { class: 'small muted' }, r.note))))));
+        const deeper = GNN.deeper[m.id];
+        if (deeper) view.append(h('div', { class: 'card' }, h('h2', {}, 'Go deeper in your other apps'),
+            h('ul', {}, deeper.map((l) => {
+                const app = GNN.apps[l.app];
+                return h('li', {}, h('a', { href: app.web + (l.path || ''), target: '_blank', rel: 'noopener' }, `${app.icon} ${app.name}`),
+                    h('span', { class: 'muted' }, ` · ${l.title}`));
+            }))));
     }
 
     function renderAbout() {
@@ -247,7 +271,9 @@
             <p><strong>Each module</strong> has three parts. <em>Learn</em>: concept cards you mark as known or to review. <em>Test</em>: a short quiz with explanations. <em>Lab</em>: an interactive experiment on synthetic retail or transaction data. The labs run entirely in your browser, so they work offline.</p>
             <p><strong>Two threads run through everything</strong>: a PinSage-style retail recommender (customer-product graphs, substitutes vs complements) and fraud / AML on transaction graphs. <span class="chip paper">paper</span> chips link to the public research behind each card. Lab numbers come from small synthetic worlds: they illustrate ideas and are never production results.</p>
             <p><strong>On your Pixel</strong>: open the course URL in Chrome, then choose <em>Install app</em> (or <em>Add to Home screen</em>). It then launches full screen and works offline. <strong>On your Mac</strong>: open the same URL and install it as an app: in Safari choose <em>File ▸ Add to Dock</em> (macOS Sonoma or later), or in Chrome use <em>Install page as app</em> from the menu. It gets its own window and Dock icon and also works offline.</p>
-            <p><strong>Serving it</strong>: run <code>node tools/serve.js</code> on the Mac; it prints the URL for your phone on the same Wi-Fi.</p>
+            <p><strong>Serving it</strong>: the course is live at <a href="https://venkatacrc.github.io/gnns/" target="_blank" rel="noopener">venkatacrc.github.io/gnns</a>. To try local changes, run <code>node tools/serve.js</code> on the Mac; it prints the URL for your phone on the same Wi-Fi.</p>
+            <p><strong>Moving between devices</strong>: progress stays on each device. Use ☰ ▸ <em>Export progress</em> on one and <em>Import progress</em> on the other; the file works in the Mac app, Safari, Chrome and on the Pixel.</p>
+            <p><strong>Your other apps</strong>: <em>🍅 Focus in Simple Pomo</em> on each module hands it to Simple Pomo as the task and starts a focus session. Some modules' Sources tab links to the lessons in GPU Kernels and HSTU Cards that go deeper.</p>
             <p class="small muted">Paper results quoted in the cards are what the authors report; treat them as hypotheses to re-test on your own data.</p>` }));
         const refs = Object.values(GNN.refs);
         main.append(h('div', { class: 'card' }, h('h2', {}, 'All sources'), h('ul', {}, refs.map((r) => h('li', {},
@@ -266,11 +292,36 @@
         }
         body.append(h('a', { href: '#/about', 'aria-current': r.view === 'about' ? 'page' : null }, h('span', { class: 'mnum' }, ''), 'About and sources'));
         const foot = clear(document.getElementById('drawer-foot'));
-        foot.append(UI.button('Reset progress', () => {
+        const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Progress file to import',
+            onchange: (e) => { if (e.target.files[0]) importProgress(e.target.files[0]); e.target.value = ''; } });
+        foot.append(UI.button('Export progress', exportProgress), UI.button('Import progress', () => picker.click()), picker, UI.button('Reset progress', () => {
             if (!confirm('Clear all card marks, quiz scores and lab completions?')) return;
             Object.assign(state, blank()); save(); route();
         }, 'btn again'), h('span', { class: 'small muted' }, `v${self.COURSE_VERSION}`));
     }
+
+    // ---------- progress in and out (same file on the Mac app, Safari, Chrome and the Pixel) ----------
+    function exportProgress() {
+        const name = `gnnlab-progress-${new Date().toISOString().slice(0, 10)}.json`;
+        const text = JSON.stringify({ app: PROGRESS_FILE, version: 1, exported: new Date().toISOString(), state }, null, 1);
+        const bridge = window.webkit?.messageHandlers?.gnnlab;   // WKWebView can't save blob downloads
+        if (bridge) { bridge.postMessage({ action: 'export', name, text }); return; }
+        const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function importProgress(file) {
+        file.text().then((text) => {
+            const data = JSON.parse(text);
+            if (data.app !== PROGRESS_FILE || !data.state) throw new Error('this is not a GNN Lab progress file');
+            if (!confirm(`Replace the progress on this device with the copy exported ${String(data.exported || '').slice(0, 10)}?`)) return;
+            for (const key of Object.keys(state)) delete state[key];
+            Object.assign(state, blank(), data.state);
+            save();
+            route();
+        }).catch((err) => alert(`Import failed: ${err.message}`));
+    }
+
     const openDrawer = () => { drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); scrim.hidden = false; document.getElementById('open-drawer').setAttribute('aria-expanded', 'true'); document.getElementById('close-drawer').focus(); };
     const closeDrawer = () => { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); scrim.hidden = true; document.getElementById('open-drawer').setAttribute('aria-expanded', 'false'); };
     document.getElementById('open-drawer').addEventListener('click', openDrawer);

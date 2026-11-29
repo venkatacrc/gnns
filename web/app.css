@@ -105,6 +105,8 @@ blockquote { margin: 10px 0; padding: 8px 12px; border-left: 4px solid var(--acc
 .btn.good { border-color: var(--green); color: var(--green); }
 .btn.again { border-color: var(--red); color: var(--red); }
 .btn:disabled { opacity: 0.45; cursor: default; }
+.btn.pomo { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--text); }
+.module-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0 4px; font-size: 0.9rem; }
 
 .quiz-q { font-weight: 600; font-size: 1.05rem; }
 .options { display: grid; gap: 8px; margin: 12px 0; }

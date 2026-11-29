@@ -48,6 +48,7 @@ final class SelfTest {
                 origin: location.origin, title: document.title,
                 modules: GNN.modules.length, labs: Object.keys(GNN.labs).length,
                 errors: self.__selfTestErrors || [], previous, wrote,
+                exportBridge: !!window.webkit?.messageHandlers?.gnnlab,
             });
         })()
         """
@@ -60,7 +61,8 @@ final class SelfTest {
             }
             let errors = parsed["errors"] as? [Any] ?? []
             let modules = parsed["modules"] as? Int ?? 0
-            self.snapshot(webView) { self.finish(json: json, passed: errors.isEmpty && modules > 0) }
+            let bridge = parsed["exportBridge"] as? Bool ?? false
+            self.snapshot(webView) { self.finish(json: json, passed: errors.isEmpty && modules > 0 && bridge) }
         }
     }
 
