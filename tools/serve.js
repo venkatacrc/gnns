@@ -37,7 +37,8 @@ if (require.main === module) {
     createServer().listen(PORT, '0.0.0.0', () => {
         console.log(`GNN course on this Mac:  http://localhost:${PORT}/`);
         for (const ip of lanAddresses()) console.log(`On your phone (same Wi-Fi): http://${ip}:${PORT}/`);
-        console.log('Ctrl+C to stop. Trusted networks only: the content is internal.');
+        console.log('Ctrl+C to stop. Trusted networks only: anyone on this network can reach the server.');
+        console.log('The published course: https://venkatacrc.github.io/gnns/');
     });
 }
 module.exports = { createServer };

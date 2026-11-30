@@ -27,7 +27,9 @@ keep it. Rebuild after changing anything in `web/`. Needs Xcode or the Command L
 
 Live at [venkatacrc.github.io/gnns](https://venkatacrc.github.io/gnns/). `.github/workflows/pages.yml`
 runs `npm test` and publishes `web/` on every push to `main` (enable it once under Settings → Pages →
-Source: GitHub Actions). To try local changes first:
+Source: GitHub Actions). To redeploy without a push, use **Actions → Publish course web app → Run
+workflow**; re-running an old run fails, because its Pages artifact belongs to the first attempt. To
+try local changes first:
 
 ```bash
 node tools/serve.js          # prints a localhost URL and a phone URL for the same Wi-Fi
